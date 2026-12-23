@@ -91,5 +91,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 <div id="load"><h1>Clack</h1><p id="loadp">Laying out the tiles…</p></div>
 <script src="vendor/three.min.js"></script>
 <script src="layouts.js"></script><script src="faces.js"></script><script src="game.js"></script>
+<fix-ios></fix-ios>
+<script>
+// iOS 27 blurs the top of home screen apps unless the page has a ::backdrop, so keep an invisible popover open.
+customElements.define('fix-ios', class extends HTMLElement {
+  connectedCallback() { this.popover = 'manual'; this.inert = true; this.style.opacity = 0; this.showPopover(); }
+  disconnectedCallback() { if (this.matches(':popover-open')) this.hidePopover(); }
+});
+</script>
 <script>navigator.serviceWorker?.register('sw.js').catch(() => {})</script>
 </body></html>
