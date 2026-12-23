@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mahjong</title>
+<meta name="claude:search" content="A 3D mahjong solitaire game. Tap two matching free tiles to clack them together and clear the board. It has twelve stacked layouts including the Turtle, Dragon, Fortress, Cat, Crab and Spider, and five tile sets from ivory and bamboo to jade and black lacquer. Also known as Shanghai solitaire or a tile matching puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#6d1a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clack">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<style>
+@font-face{font-family:Figtree;font-weight:500 700;font-display:swap;src:url(vendor/figtree.woff2) format("woff2")}
+@font-face{font-family:"Zen Antique";font-display:swap;src:url(vendor/zen-antique.woff2) format("woff2")}
+/* Subset to the 24 characters drawn in faces.js; any new character falls back to a system font. */
+@font-face{font-family:"Noto Serif TC";font-weight:900;font-display:swap;src:url(vendor/noto-serif-tc.woff2) format("woff2")}
+:root{color-scheme:dark;--cloth:#6d1a1c;--panel:#3d0e12;--ink:#fff3df;--soft:#e9c7ad;--acc:#f3b63f;--on:#33100a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--cloth);color:var(--ink);font:600 16px/1.45 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .5s}
+h1,h2{font:400 26px/1.1 "Zen Antique",Georgia,serif;margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 42% 40%,transparent 45%,rgba(0,0,0,.42))}
+#top{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#top>*{pointer-events:auto}
+#name{text-align:left;padding:0;min-height:44px}
+#name small{display:block;font:600 14px/1.3 Figtree,sans-serif;color:var(--soft)}
+dl{display:flex;gap:18px;margin:0;text-align:right}
+dt{font-size:13px;color:var(--soft)}dd{margin:0;font:400 22px/1.1 "Zen Antique",Georgia,serif;font-variant-numeric:tabular-nums}
+#bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:20px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.12);width:min(480px,calc(100% - 20px))}
+#bar button{flex:1;height:56px;border-radius:15px;font-size:13px;line-height:1;display:grid;place-content:center;justify-items:center;gap:6px;transition:background .15s,transform .1s}
+#bar button:hover,.x:hover{background:rgba(255,255,255,.1)}#bar button:active{transform:scale(.93)}
+#bar button:disabled{opacity:.38}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:var(--ink);color:var(--on);padding:9px 16px;border-radius:99px;font-size:15px;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#chain{position:fixed;left:0;top:0;font:400 34px/1 "Zen Antique",Georgia,serif;color:var(--acc);text-shadow:0 2px 0 rgba(0,0,0,.45);pointer-events:none;opacity:0}
+#reset{position:fixed;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));background:var(--panel);border-radius:99px;height:44px;padding:0 16px;font-size:14px}
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;align-items:end;justify-items:center;opacity:0;visibility:hidden;transition:.25s}
+#veil.on{opacity:1;visibility:visible}
+.sheet{display:none;background:var(--panel);width:min(680px,100%);max-height:86%;overflow-y:auto;border-radius:24px 24px 0 0;padding:20px max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transform:translateY(40px);transition:transform .3s cubic-bezier(.2,1.3,.4,1)}
+.sheet.on{display:block}#veil.on .sheet{transform:none}
+@media(min-width:720px){#veil{align-items:center}.sheet{border-radius:24px;padding:24px}}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.card{border-radius:16px;padding:8px 8px 10px;text-align:center;background:var(--cloth);line-height:1.3}
+.card:hover{filter:brightness(1.15)}
+.card[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}
+.card canvas{width:100%;display:block;aspect-ratio:14/10}
+.card small{display:block;color:var(--soft);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:48px;padding:0 20px;border-radius:14px;background:rgba(255,255,255,.12);flex:1 1 auto}
+.btn.go{background:var(--acc);color:var(--on)}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:4px 0;text-align:left}
+.sw i{width:48px;height:28px;border-radius:99px;background:rgba(255,255,255,.2);padding:3px;transition:.2s;flex:none}
+.sw i::after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:.2s}
+.sw[aria-checked=true] i{background:var(--acc)}.sw[aria-checked=true] i::after{transform:translateX(20px)}
+.sheet p{font-weight:500;max-width:62ch;margin:8px 0}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:var(--cloth);transition:opacity .4s}
+#load h1{font-size:46px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl" aria-label="Mahjong board"></canvas><div id="shade"></div>
+<div id="top"><button id="name" aria-label="Choose a layout"><h1 id="lname">Turtle</h1><small id="best">Tap to change layout</small></button>
+<dl><div><dt>Time</dt><dd id="time">0:00</dd></div><div><dt>Tiles</dt><dd id="left">144</dd></div><div><dt>Moves</dt><dd id="free">0</dd></div></dl></div>
+<div id="chain"></div><div id="toast" role="status"></div><button id="reset" hidden>Reset view</button>
+<nav id="bar">
+<button id="undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
+<button id="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.5.5-.5 1-.5 1.500H9c0-.5 0-1-.5-1.500z"/></svg>Hint</button>
+<button id="shuf"><svg viewBox="0 0 24 24"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
+<button id="sets"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M10 2h9a2 2 0 0 1 2 2v13M8.500 9v7"/></svg>Tiles</button>
+<button id="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></nav>
+<div id="veil">
+<section class="sheet" id="s-lay" role="dialog" aria-label="Layouts"><div class="head"><h2>Choose a layout</h2><button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="grid" id="lays"></div></section>
+<section class="sheet" id="s-set" role="dialog" aria-label="Tile sets"><div class="head"><h2>Choose your tiles</h2><button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="grid" id="setl"></div></section>
+<section class="sheet" id="s-menu" role="dialog" aria-label="Menu"><div class="head"><h2>Clack</h2><button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<p>Match two identical tiles. A tile is free when nothing lies on top of it and its left or right side is open. Any flower matches any flower, and any season matches any season.</p>
+<p>Drag to tilt the table, pinch or scroll to zoom. Every deal can be won.</p>
+<button class="sw" id="o-sound" role="switch">Sound<i></i></button>
+<button class="sw" id="o-dim" role="switch">Shade blocked tiles<i></i></button>
+<div class="row"><button class="btn go" data-do="new">New deal</button><button class="btn" data-do="again">Restart this deal</button><button class="btn" data-do="lay">Layouts</button></div></section>
+<section class="sheet" id="s-stuck" role="dialog" aria-label="No moves left"><h2>No moves left</h2><p id="stuckp"></p>
+<div class="row"><button class="btn go" data-do="shuf" id="stucks">Shuffle</button><button class="btn" data-do="undo">Undo</button><button class="btn" data-do="again">Restart</button><button class="btn" data-do="new">New deal</button></div></section>
+<section class="sheet" id="s-win" role="dialog" aria-label="Board cleared"><h2>Board cleared</h2><p id="winp"></p>
+<div class="row"><button class="btn go" data-do="new">Play again</button><button class="btn" data-do="next" id="nextb">Next layout</button><button class="btn" data-do="lay">Layouts</button></div></section>
+</div>
+<div id="load"><h1>Clack</h1><p id="loadp">Laying out the tiles…</p></div>
+<script src="vendor/three.min.js"></script>
+<script src="layouts.js"></script><script src="faces.js"></script><script src="game.js"></script>
+<script>navigator.serviceWorker?.register('sw.js').catch(() => {})</script>
+</body></html>
