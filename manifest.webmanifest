@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Clack mahjong",
-  "short_name": "Clack",
+  "name": "Mahjong",
+  "short_name": "Mahjong",
   "description": "3D mahjong solitaire with twelve layouts and five tile sets.",
   "lang": "en",
   "start_url": "./",
