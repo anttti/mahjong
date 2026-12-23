@@ -84,14 +84,15 @@ const rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.RingGeome
 
 /* ---------- camera ---------- */
 const view = { az: 0, pol: .5, zoom: 1, x: 0, z: 0 }, now = { ...view }; let dist = 40, kick = 0, VW = 1, VH = 1;
-const TOP = () => $('top').offsetHeight + 8, BOT = () => innerHeight - $('bar').getBoundingClientRect().top + 8;
 const home = () => { Object.assign(view, { az: 0, pol: VW < VH ? .3 : .46, zoom: 1, x: 0, z: 0 }); $('reset').hidden = true; };
 const place = d => { cam.position.set(now.x + Math.sin(now.az) * Math.sin(now.pol) * d, L.d * TD * .4 + Math.cos(now.pol) * d, now.z + Math.cos(now.az) * Math.sin(now.pol) * d); cam.lookAt(now.x, L.d * TD * .4, now.z); cam.updateMatrixWorld(); };
 const v3 = new THREE.Vector3();
 function fit() {
-  VW = innerWidth; VH = innerHeight; const t = TOP(), b = BOT(); R.setSize(VW, VH, false); cam.aspect = VW / VH; cam.setViewOffset(VW, VH, 0, (b - t) / 2, VW, VH);
-  const keep = { ...now }; Object.assign(now, { az: 0, pol: VW < VH ? .3 : .46, x: 0, z: 0 }); let lo = 10, hi = 160; const w = L.w * TW / 4 + .35, h = L.h * TH / 4 + .95, mx = 1 - 12 / VW, my = (VH - t - b) / VH, off = (b - t) / VH;
-  for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2; place(d); let ok = true; for (const x of [-w, w]) for (const z of [-h, h]) for (const y of [0, 2 * TD]) { v3.set(x, y, z).project(cam); if (Math.abs(v3.x) > mx || Math.abs(v3.y - off) > my) ok = false; } ok ? hi = d : lo = d; }
+  const gl = $('gl'), pad = getComputedStyle($('shade')), px = k => parseFloat(pad[k]), t = $('top').offsetHeight + 4, b = px('paddingBottom'); VW = gl.clientWidth; VH = gl.clientHeight; R.setSize(VW, VH, false); cam.aspect = VW / VH; cam.setViewOffset(VW, VH, 0, 0, VW, VH);
+  const keep = { ...now }; Object.assign(now, { az: 0, pol: VW < VH ? .3 : .46, x: 0, z: 0 }); let lo = 10, hi = 160; const w = L.w * TW / 4 + .35, h = L.h * TH / 4 + .95, mx = 1 - 2 * Math.max(px('paddingLeft'), px('paddingRight')) / VW, my = (VH - t - b) / VH, off = (b - t) / VH; let mid = 0;
+  for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2; place(d); let ok = true, y0 = 9, y1 = -9; for (const x of [-w, w]) for (const z of [-h, h]) for (const y of [0, 2 * TD]) { v3.set(x, y, z).project(cam); if (Math.abs(v3.x) > mx) ok = false; y0 = Math.min(y0, v3.y); y1 = Math.max(y1, v3.y); } if (y1 - y0 > 2 * my) ok = false; mid = (y0 + y1) / 2; ok ? hi = d : lo = d; }
+  // Perspective puts the table's centre above the middle of what is seen, so centre the outline instead.
+  cam.setViewOffset(VW, VH, 0, (off - mid) * VH / 2, VW, VH);
   dist = hi; Object.assign(now, keep); dirty = 3;
 }
 
@@ -136,7 +137,7 @@ function solve() { const end = performance.now() + 140; do { const o = on.slice(
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch (e) {} };
 const state = () => ({ opt, best, game: won ? null : { l: L.id, kinds, first, hist, secs, helped, topChain } });
 const toast = (s, ms = 1900) => { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); };
-function hud() { const n = on.filter(Boolean).length; $('left').textContent = n; $('free').textContent = moves(on).length; $('time').textContent = fmt(secs); $('lname').textContent = L.name; $('best').textContent = best[L.id] ? 'Best ' + fmt(best[L.id]) : 'Tap to change layout'; $('undo').disabled = !hist.length || won; $('hint').disabled = $('shuf').disabled = won; tiles.forEach(T => T.free = free(T.i)); dirty = 3; }
+function hud() { const n = on.filter(Boolean).length; $('left').textContent = n; $('free').textContent = moves(on).length; $('time').textContent = fmt(secs); $('lname').textContent = L.name; $('undo').disabled = !hist.length || won; $('hint').disabled = $('shuf').disabled = won; tiles.forEach(T => T.free = free(T.i)); dirty = 3; }
 const clearMarks = () => tiles.forEach(T => { T.want = 0; T.glowWant = 0; }), unpick = () => { clearMarks(); sel = -1; };
 function skin(i) { const T = tiles[i], m = T.m.material; T.m.geometry = geos[kinds[i]]; const need = !m.map; m.map = texFor(S); m.roughness = S.rough; m.envMapIntensity = S.id === 'lacquer' ? .9 : .5; if (need) m.needsUpdate = true; }
 function setHomes() { tiles.forEach((T, i) => { const s = L.slots[i]; T.home.set((s.x + 1 - L.w / 2) * TW / 2, s.z * TD + TD / 2, (s.y + 1 - L.h / 2) * TH / 2); }); }
@@ -205,7 +206,13 @@ el.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) { if (e.poi
 const up = e => { if (!pts.delete(e.pointerId)) return; if (e.type === 'pointerup' && drag && !drag.moved && !pts.size) { const i = hit(e.clientX, e.clientY); if (i >= 0) tap(i); else if (sel >= 0) unpick(); } if (!pts.size) { drag = null; pinch = null; } else pinch = null; };
 el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('wheel', e => { e.preventDefault(); view.zoom *= Math.exp(-e.deltaY * .0015); limits(); }, { passive: false });
-$('reset').onclick = home; addEventListener('resize', () => { fit(); if ($('reset').hidden) home(); });
+$('reset').onclick = home;
+// Not the resize event: on rotation iOS fires it while sizes are still partly those of the old orientation.
+// Drawing at once avoids a blank frame, as resizing clears the canvas.
+const sized = new ResizeObserver(() => { if (!kinds.length) return; fit(); if ($('reset').hidden) home(); step(0); }); sized.observe(el); sized.observe($('top'));
+// Rotating back to portrait leaves an iOS home screen app scrolled by the status bar's height. Nothing looks different,
+// but buttons then respond that far above where they are drawn.
+addEventListener('scroll', () => scrollTo(0, 0));
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); dirty = 3; });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !won) close(); if (e.target.closest('.sheet') || $('veil').classList.contains('on') || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'u' || (k === 'z' && (e.metaKey || e.ctrlKey))) undo(); else if (k === 'h' && !e.metaKey) hint(); });
 
@@ -227,9 +234,9 @@ $('setl').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) retur
 function dress(s) { S = s; opt.set = s.id; const r = document.documentElement.style; ['cloth', 'panel', 'ink', 'soft', 'acc', 'on'].forEach((n, i) => r.setProperty('--' + n, s.ui[i])); document.querySelector('meta[name=theme-color]').content = s.ui[0]; dressCloth(); if (kinds.length) { tiles.forEach((T, i) => skin(i)); dressFrame(); } dirty = 3; }
 const flags = () => { $('o-sound').setAttribute('aria-checked', opt.sound); $('o-dim').setAttribute('aria-checked', opt.dim); };
 $('o-sound').onclick = () => { opt.sound = !opt.sound; flags(); wake(); clack(.5); save(); }; $('o-dim').onclick = () => { opt.dim = !opt.dim; flags(); dirty = 3; save(); };
-const act = { new: () => start(), again: () => start({ kinds: first.slice(), first, hist: [], secs: 0, helped: false }), lay: () => open('lay'), shuf: () => { close(); shuffle(); }, undo: () => { close(); undo(); }, next: () => { setLayout(LAYOUTS[(LAYOUTS.indexOf(L) + 1) % LAYOUTS.length]); start(); } };
+const act = { new: () => start(), again: () => start({ kinds: first.slice(), first, hist: [], secs: 0, helped: false }), lay: () => open('lay'), shuf: () => { close(); shuffle(); }, undo: () => { close(); undo(); }, hint: () => { close(); hint(); }, set: () => open('set'), next: () => { setLayout(LAYOUTS[(LAYOUTS.indexOf(L) + 1) % LAYOUTS.length]); start(); } };
 document.querySelectorAll('[data-do]').forEach(b => b.onclick = () => { wake(); act[b.dataset.do](); });
-$('undo').onclick = () => { wake(); undo(); }; $('hint').onclick = () => { wake(); hint(); }; $('shuf').onclick = () => { wake(); shuffle(); }; $('sets').onclick = () => { wake(); open('set'); }; $('menu').onclick = () => { wake(); open('menu'); }; $('name').onclick = () => { wake(); open('lay'); };
+$('menu').onclick = () => { wake(); open('menu'); };
 
 /* ---------- go ---------- */
 flags(); window.claude?.hot?.snapshot(state);

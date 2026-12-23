@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#6d1a1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mahjong">
-<!-- Not black-translucent: iOS then blurs the top of the page, lays it out a status bar too short and offsets taps.
+<!-- Not black-translucent: iOS then always blurs the top of the page, lays it out a status bar too short and offsets taps.
      iOS reads this only when the app is added to the home screen. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,30 +19,33 @@
 @font-face{font-family:"Noto Serif TC";font-weight:900;font-display:swap;src:url(vendor/noto-serif-tc.woff2) format("woff2")}
 :root{color-scheme:dark;--cloth:#6d1a1c;--panel:#3d0e12;--ink:#fff3df;--soft:#e9c7ad;--acc:#f3b63f;--on:#33100a}
 *{box-sizing:border-box;min-width:0}
+/* Without this iOS enlarges the menu text in landscape, and keeps it enlarged after rotating back. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--cloth);color:var(--ink);font:600 16px/1.45 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .5s}
 h1,h2{font:400 26px/1.1 "Zen Antique",Georgia,serif;margin:0}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 42% 40%,transparent 45%,rgba(0,0,0,.42))}
-/* iOS colours the status bar from the element at the top edge; it has to be a real element, not a pseudo-element. */
-#tint{position:fixed;inset:0 0 auto;height:1px;background:var(--cloth);pointer-events:none}
-#top{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+/* The padding is the margin fit() in game.js keeps around the board. */
+#shade{position:fixed;inset:0;padding:0 max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));pointer-events:none;background:radial-gradient(ellipse at 42% 40%,transparent 45%,rgba(0,0,0,.42))}
+/* #top's background stops iOS blurring the top of the home screen app: WebKit skips the blur when the topmost element there
+   is fixed, full width, over 10px high and has a background-color, which it also gives the status bar.
+   Clipping to text keeps that background invisible on the page. */
+#top{position:fixed;left:0;right:0;top:0;padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none;background-color:var(--cloth);-webkit-background-clip:text;background-clip:text}
 #top>*{pointer-events:auto}
-#name{text-align:left;padding:0;min-height:44px}
-#name small{display:block;font:600 14px/1.3 Figtree,sans-serif;color:var(--soft)}
-dl{display:flex;gap:18px;margin:0;text-align:right}
-dt{font-size:13px;color:var(--soft)}dd{margin:0;font:400 22px/1.1 "Zen Antique",Georgia,serif;font-variant-numeric:tabular-nums}
-#bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:20px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.12);width:min(480px,calc(100% - 20px))}
-#bar button{flex:1;height:56px;border-radius:15px;font-size:13px;line-height:1;display:grid;place-content:center;justify-items:center;gap:6px;transition:background .15s,transform .1s}
-#bar button:hover,.x:hover{background:rgba(255,255,255,.1)}#bar button:active{transform:scale(.93)}
-#bar button:disabled{opacity:.38}
+#menu{width:44px;height:44px;border-radius:50%;background:var(--panel);display:grid;place-items:center;flex:none}
+dl{display:flex;gap:16px;margin:0;font-size:14px;line-height:1.2}dl div{display:flex;gap:5px}
+dt{color:var(--soft)}dd{margin:0;font-variant-numeric:tabular-nums}
+#acts{display:flex;gap:8px}
+#acts button{flex:1;height:60px;border-radius:14px;background:rgba(255,255,255,.12);font-size:13px;line-height:1;display:grid;place-content:center;justify-items:center;gap:6px}
+.x:hover{background:rgba(255,255,255,.1)}
+#acts button:disabled{opacity:.38}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
-#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:var(--ink);color:var(--on);padding:9px 16px;border-radius:99px;font-size:15px;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
+#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,10px);background:var(--ink);color:var(--on);padding:9px 16px;border-radius:99px;font-size:15px;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #chain{position:fixed;left:0;top:0;font:400 34px/1 "Zen Antique",Georgia,serif;color:var(--acc);text-shadow:0 2px 0 rgba(0,0,0,.45);pointer-events:none;opacity:0}
-#reset{position:fixed;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));background:var(--panel);border-radius:99px;height:44px;padding:0 16px;font-size:14px}
+#reset{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));background:var(--panel);border-radius:99px;height:44px;padding:0 16px;font-size:14px}
 #veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;align-items:end;justify-items:center;opacity:0;visibility:hidden;transition:.25s}
 #veil.on{opacity:1;visibility:visible}
 .sheet{display:none;background:var(--panel);width:min(680px,100%);max-height:86%;overflow-y:auto;border-radius:24px 24px 0 0;padding:20px max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transform:translateY(40px);transition:transform .3s cubic-bezier(.2,1.3,.4,1)}
@@ -68,25 +71,24 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #load h1{font-size:46px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
-<canvas id="gl" aria-label="Mahjong board"></canvas><div id="shade"></div><div id="tint"></div>
-<div id="top"><button id="name" aria-label="Choose a layout"><h1 id="lname">Turtle</h1><small id="best">Tap to change layout</small></button>
-<dl><div><dt>Time</dt><dd id="time">0:00</dd></div><div><dt>Tiles</dt><dd id="left">144</dd></div><div><dt>Moves</dt><dd id="free">0</dd></div></dl></div>
+<canvas id="gl" aria-label="Mahjong board"></canvas><div id="shade"></div>
+<div id="top"><dl><div><dt>Time</dt><dd id="time">0:00</dd></div><div><dt>Tiles</dt><dd id="left">144</dd></div><div><dt>Moves</dt><dd id="free">0</dd></div></dl>
+<button id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
 <div id="chain"></div><div id="toast" role="status"></div><button id="reset" hidden>Reset view</button>
-<nav id="bar">
-<button id="undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
-<button id="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.5.5-.5 1-.5 1.500H9c0-.5 0-1-.5-1.500z"/></svg>Hint</button>
-<button id="shuf"><svg viewBox="0 0 24 24"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
-<button id="sets"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M10 2h9a2 2 0 0 1 2 2v13M8.500 9v7"/></svg>Tiles</button>
-<button id="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button></nav>
 <div id="veil">
 <section class="sheet" id="s-lay" role="dialog" aria-label="Layouts"><div class="head"><h2>Choose a layout</h2><button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="grid" id="lays"></div></section>
 <section class="sheet" id="s-set" role="dialog" aria-label="Tile sets"><div class="head"><h2>Choose your tiles</h2><button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="grid" id="setl"></div></section>
 <section class="sheet" id="s-menu" role="dialog" aria-label="Menu"><div class="head"><h2>Mahjong</h2><button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-<p>Match two identical tiles. A tile is free when nothing lies on top of it and its left or right side is open. Any flower matches any flower, and any season matches any season.</p>
-<p>Drag to tilt the table, pinch or scroll to zoom. Every deal can be won.</p>
+<div id="acts">
+<button id="undo" data-do="undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
+<button id="hint" data-do="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.5.5-.5 1-.5 1.500H9c0-.5 0-1-.5-1.500z"/></svg>Hint</button>
+<button id="shuf" data-do="shuf"><svg viewBox="0 0 24 24"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
+<button data-do="set"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M10 2h9a2 2 0 0 1 2 2v13M8.500 9v7"/></svg>Tiles</button></div>
+<div class="row"><button class="btn go" data-do="new">New deal</button><button class="btn" data-do="again">Restart this deal</button><button class="btn" data-do="lay">Layout: <span id="lname">Turtle</span></button></div>
 <button class="sw" id="o-sound" role="switch">Sound<i></i></button>
 <button class="sw" id="o-dim" role="switch">Shade blocked tiles<i></i></button>
-<div class="row"><button class="btn go" data-do="new">New deal</button><button class="btn" data-do="again">Restart this deal</button><button class="btn" data-do="lay">Layouts</button></div></section>
+<p>Match two identical tiles. A tile is free when nothing lies on top of it and its left or right side is open. Any flower matches any flower, and any season matches any season.</p>
+<p>Drag to tilt the table, pinch or scroll to zoom. Every deal can be won.</p></section>
 <section class="sheet" id="s-stuck" role="dialog" aria-label="No moves left"><h2>No moves left</h2><p id="stuckp"></p>
 <div class="row"><button class="btn go" data-do="shuf" id="stucks">Shuffle</button><button class="btn" data-do="undo">Undo</button><button class="btn" data-do="again">Restart</button><button class="btn" data-do="new">New deal</button></div></section>
 <section class="sheet" id="s-win" role="dialog" aria-label="Board cleared"><h2>Board cleared</h2><p id="winp"></p>
